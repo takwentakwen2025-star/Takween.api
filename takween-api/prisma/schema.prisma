@@ -1,0 +1,138 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  CANDIDATE
+  COMPANY
+  TRAINER
+  ADMIN
+}
+
+enum ApplicationStatus {
+  PENDING
+  REVIEWED
+  ACCEPTED
+  REJECTED
+}
+
+enum JobType {
+  FULL_TIME
+  PART_TIME
+  REMOTE
+  HYBRID
+}
+
+enum Visibility {
+  PUBLIC
+  COMPANIES
+  PRIVATE
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(CANDIDATE)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  candidate     CandidateProfile?
+  company       CompanyProfile?
+  applications  Application[]
+  courses       Course[]       @relation("TrainerCourses")
+  enrollments   Enrollment[]
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model CandidateProfile {
+  id         String     @id @default(uuid())
+  userId     String     @unique
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialty  String     @default("")
+  skills     String[]
+  yearsOfExp Int        @default(0)
+  visibility Visibility @default(PRIVATE)
+}
+
+model CompanyProfile {
+  id          String @id @default(uuid())
+  userId      String @unique
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName String
+  industry    String @default("")
+  jobs        Job[]
+}
+
+model Job {
+  id           String         @id @default(uuid())
+  title        String
+  description  String
+  requirements String         @default("")
+  city         String
+  type         JobType        @default(FULL_TIME)
+  isOpen       Boolean        @default(true)
+  companyId    String
+  company      CompanyProfile @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  applications Application[]
+  createdAt    DateTime       @default(now())
+
+  @@index([createdAt])
+  @@index([companyId])
+}
+
+model Application {
+  id          String            @id @default(uuid())
+  jobId       String
+  job         Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applicantId String
+  applicant   User              @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  status      ApplicationStatus @default(PENDING)
+  createdAt   DateTime          @default(now())
+
+  @@unique([jobId, applicantId])
+  @@index([applicantId])
+}
+
+model Course {
+  id          String       @id @default(uuid())
+  title       String
+  description String
+  level       String
+  weeks       Int
+  trainerId   String
+  trainer     User         @relation("TrainerCourses", fields: [trainerId], references: [id], onDelete: Cascade)
+  enrollments Enrollment[]
+  createdAt   DateTime     @default(now())
+
+  @@index([trainerId])
+}
+
+model Enrollment {
+  id        String   @id @default(uuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([courseId, userId])
+}
